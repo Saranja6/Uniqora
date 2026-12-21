@@ -1,0 +1,6 @@
+{
+  "name": "UNIQORA",
+  "description": "UNIQORA is a trilingual (Tamil, Sinhala, English) AI campus assistant for University of Vavuniya students, lecturers, and administrators featuring Gemini AI academic tutoring, document intelligence, smart assignments, timetables, exam schedules, lecture hall availability, and consultation booking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

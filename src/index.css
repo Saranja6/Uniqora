@@ -1,0 +1,757 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', 'Noto Sans Tamil', 'Noto Sans Sinhala', sans-serif;
+    --font-sans: 'DM Sans', 'Noto Sans Tamil', 'Noto Sans Sinhala', sans-serif;
+    --font-mono: 'JetBrains Mono', 'Noto Sans Tamil', 'Noto Sans Sinhala', monospace;
+
+    /* Official University of Vavuniya Palette: Melanzane (#321C2D) & Gold (#D9A159) */
+    --surface-canvas: #120A10;
+    --surface-sidebar: #180D15;
+    --surface-card: #1F121C;
+    --surface-subtle: #150C13;
+    --border-plum: #3B2435;
+    --border-plum-strong: #53334B;
+    --brand-melanzane: #4A223E;
+    --brand-melanzane-hover: #5E2C4F;
+    --brand-gold: #D9A159;
+    --brand-gold-soft: #E5B675;
+    --svg-track: #35202F;
+    --svg-grid: #35202F;
+    --svg-path: #5E3B54;
+    --svg-route: #D9A159;
+    --svg-primary: #A65A8E;
+    --svg-gold: #D9A159;
+    color-scheme: dark;
+  }
+
+  html[data-theme="light"] {
+    /* Official University of Vavuniya Palette — High-Contrast Light Mode */
+    --surface-canvas: #F6F3F5;
+    --surface-sidebar: #FFFFFF;
+    --surface-card: #FFFFFF;
+    --surface-subtle: #EFE9ED;
+    --border-plum: #DCD1D8;
+    --border-plum-strong: #C2B0BC;
+    --brand-melanzane: #321C2D;
+    --brand-melanzane-hover: #492942;
+    --brand-gold: #8C6226;
+    --brand-gold-soft: #A67530;
+    --svg-track: #E3D9DF;
+    --svg-grid: #DDD2D9;
+    --svg-path: #7A6073;
+    --svg-route: #8C6226;
+    --svg-primary: #321C2D;
+    --svg-gold: #A67530;
+    color-scheme: light;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--surface-canvas);
+    color: #F4EFF2;
+    transition: background-color 160ms ease, color 160ms ease;
+  }
+
+  html[data-theme="light"] body {
+    background-color: var(--surface-canvas);
+    color: #1B0F18;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .font-mono, .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.card-fade-right {
+  background-image: linear-gradient(to right, var(--surface-card), transparent);
+}
+
+/* =====================================================================
+   Official University of Vavuniya Palette: Melanzane & Gold
+   Melanzane: #321C2D | Deep Accent: #4A223E | Gold: #D9A159
+   ===================================================================== */
+
+/* Dark Mode Surfaces & Hairline Borders */
+.bg-\[\#060B18\],
+.bg-\[\#060B18\]\/90,
+.bg-\[\#060B18\]\/60 {
+  background-color: var(--surface-canvas) !important;
+}
+
+header.bg-\[\#060B18\]\/90 {
+  background-color: rgba(18, 10, 16, 0.92) !important;
+}
+
+.bg-\[\#070D1D\] {
+  background-color: var(--surface-subtle) !important;
+}
+
+.bg-\[\#0A1122\] {
+  background-color: var(--surface-sidebar) !important;
+}
+
+.bg-\[\#0D1526\],
+.bg-\[\#0D1526\]\/95,
+.bg-\[\#0D1526\]\/90,
+.bg-\[\#0D1526\]\/70 {
+  background-color: var(--surface-card) !important;
+}
+
+.border-slate-800,
+.border-slate-800\/90,
+.border-slate-800\/80,
+.border-slate-800\/70 {
+  border-color: var(--border-plum) !important;
+}
+
+.border-slate-700,
+.border-slate-700\/80 {
+  border-color: var(--border-plum-strong) !important;
+}
+
+.divide-slate-800\/80 > :not(:last-child),
+.divide-slate-800\/70 > :not(:last-child),
+.divide-slate-800 > :not(:last-child) {
+  border-color: var(--border-plum) !important;
+}
+
+.bg-slate-800 {
+  background-color: #2B1926 !important;
+}
+
+.hover\:bg-slate-900:hover,
+.hover\:bg-slate-800\/50:hover,
+.hover\:bg-slate-800\/60:hover,
+.hover\:bg-slate-800\/40:hover,
+.hover\:bg-slate-900\/40:hover {
+  background-color: #2B1926 !important;
+}
+
+/* Primary Melanzane Solid Buttons & Active States */
+.bg-blue-600 {
+  background-color: var(--brand-melanzane) !important;
+}
+
+.hover\:bg-blue-500:hover,
+.hover\:bg-blue-600:hover {
+  background-color: var(--brand-melanzane-hover) !important;
+}
+
+.bg-cyan-600 {
+  background-color: #8C6226 !important;
+}
+
+.bg-blue-600\/10,
+.bg-blue-600\/15,
+.bg-blue-600\/20,
+.hover\:bg-blue-600\/20:hover,
+.hover\:bg-blue-600\/25:hover,
+.hover\:bg-blue-600\/15:hover {
+  background-color: rgba(166, 90, 142, 0.16) !important;
+}
+
+.bg-cyan-500\/10 {
+  background-color: rgba(217, 161, 89, 0.14) !important;
+}
+
+.border-blue-500\/30,
+.border-blue-500\/40,
+.hover\:border-blue-500\/40:hover,
+.hover\:border-cyan-500\/40:hover,
+.hover\:border-cyan-500\/50:hover,
+.focus\:border-blue-500:focus {
+  border-color: rgba(217, 161, 89, 0.55) !important;
+}
+
+.border-blue-500 {
+  border-color: #D9A159 !important;
+}
+
+/* Regal UoV Melanzane -> Antique Gold Gradients */
+.from-blue-600.to-cyan-500,
+.from-blue-500.to-cyan-400 {
+  background-image: linear-gradient(135deg, #321C2D 0%, #572749 58%, #B8843E 100%) !important;
+}
+
+.from-blue-600.to-cyan-500:hover,
+.hover\:from-blue-500:hover {
+  background-image: linear-gradient(135deg, #43253C 0%, #6B325B 55%, #CC9549 100%) !important;
+}
+
+.from-blue-600.to-cyan-400\/90,
+.from-cyan-500.to-blue-400 {
+  background-image: linear-gradient(to top, #321C2D 0%, #6C345B 62%, #D9A159 100%) !important;
+}
+
+.from-blue-600.to-emerald-400 {
+  background-image: linear-gradient(to right, #321C2D 0%, #D9A159 65%, #10B981 100%) !important;
+}
+
+.shadow-blue-600\/20,
+.shadow-blue-500\/20,
+.shadow-blue-600\/30 {
+  --tw-shadow-color: rgba(50, 28, 45, 0.4) !important;
+}
+
+/* Dark Mode Accent Typography: Soft Dusty Rose-Plum & UoV Gold */
+.text-blue-400,
+.text-blue-300 {
+  color: #E2B8D5 !important;
+}
+
+.hover\:text-blue-300:hover {
+  color: #F0D5E8 !important;
+}
+
+.text-cyan-400,
+.text-cyan-300 {
+  color: #D9A159 !important;
+}
+
+.text-indigo-400,
+.text-indigo-300 {
+  color: #DEC2DA !important;
+}
+
+/* =====================================================================
+   High-Contrast Light Theme Overrides (WCAG AA/AAA)
+   ===================================================================== */
+html[data-theme="light"] header.bg-\[\#060B18\]\/90 {
+  background-color: rgba(255, 255, 255, 0.95) !important;
+}
+
+html[data-theme="light"] input.bg-\[\#060B18\],
+html[data-theme="light"] select.bg-\[\#060B18\],
+html[data-theme="light"] textarea.bg-\[\#060B18\] {
+  background-color: #FFFFFF !important;
+  border-color: #B49FAD !important;
+  color: #1B0F18 !important;
+}
+
+html[data-theme="light"] .bg-slate-800 {
+  background-color: #ECE4E9 !important;
+}
+
+html[data-theme="light"] .hover\:bg-slate-900:hover,
+html[data-theme="light"] .hover\:bg-slate-800\/50:hover,
+html[data-theme="light"] .hover\:bg-slate-800\/60:hover,
+html[data-theme="light"] .hover\:bg-slate-800\/40:hover,
+html[data-theme="light"] .hover\:bg-slate-900\/40:hover {
+  background-color: #EFE8EC !important;
+}
+
+html[data-theme="light"] .bg-blue-600\/10,
+html[data-theme="light"] .bg-blue-600\/15,
+html[data-theme="light"] .bg-blue-600\/20 {
+  background-color: #EFE7EC !important;
+}
+
+html[data-theme="light"] .bg-cyan-500\/10 {
+  background-color: #FAF1E1 !important;
+}
+
+html[data-theme="light"] .border-blue-500\/30,
+html[data-theme="light"] .border-blue-500\/40,
+html[data-theme="light"] .hover\:border-blue-500\/40:hover,
+html[data-theme="light"] .focus\:border-blue-500:focus {
+  border-color: #321C2D !important;
+}
+
+/* Primary & Muted High-Contrast Inks on Light Porcelain */
+html[data-theme="light"] .text-white:not([data-surface="hero-dark"] .text-white):not(.bg-blue-600):not(.bg-blue-600 *):not(.bg-cyan-600):not(.bg-cyan-600 *):not(.bg-emerald-600):not(.bg-emerald-600 *):not(.bg-red-600):not(.bg-red-600 *):not(.bg-emerald-600\/90):not(.bg-emerald-600\/90 *):not(.bg-red-600\/80):not(.bg-red-600\/80 *):not(.from-blue-600):not(.from-blue-600 *):not(.from-blue-500):not(.from-blue-500 *),
+html[data-theme="light"] .text-slate-100:not([data-surface="hero-dark"] .text-slate-100) {
+  color: #1B0F18 !important;
+}
+
+html[data-theme="light"] .text-slate-200:not([data-surface="hero-dark"] .text-slate-200),
+html[data-theme="light"] .text-slate-300:not([data-surface="hero-dark"] .text-slate-300) {
+  color: #321C2D !important;
+}
+
+html[data-theme="light"] .text-slate-400:not([data-surface="hero-dark"] .text-slate-400),
+html[data-theme="light"] .text-slate-500:not([data-surface="hero-dark"] .text-slate-500),
+html[data-theme="light"] .text-slate-600:not([data-surface="hero-dark"] .text-slate-600) {
+  color: #564050 !important;
+}
+
+html[data-theme="light"] .hover\:text-white:hover:not([data-surface="hero-dark"] .hover\:text-white):not(.bg-blue-600) {
+  color: #1B0F18 !important;
+}
+
+html[data-theme="light"] .placeholder\:text-slate-500::placeholder {
+  color: #6E5868 !important;
+}
+
+/* Official UoV Melanzane & Antique Gold Inks on Light Surfaces */
+html[data-theme="light"] .text-blue-400:not([data-surface="hero-dark"] .text-blue-400),
+html[data-theme="light"] .text-blue-300:not([data-surface="hero-dark"] .text-blue-300) {
+  color: #321C2D !important;
+}
+
+html[data-theme="light"] .hover\:text-blue-300:hover:not([data-surface="hero-dark"] .hover\:text-blue-300) {
+  color: #5A2C4E !important;
+}
+
+html[data-theme="light"] .text-cyan-300:not([data-surface="hero-dark"] .text-cyan-300),
+html[data-theme="light"] .text-cyan-400:not([data-surface="hero-dark"] .text-cyan-400) {
+  color: #8C6226 !important;
+}
+
+html[data-theme="light"] .text-indigo-300:not([data-surface="hero-dark"] .text-indigo-300),
+html[data-theme="light"] .text-indigo-400:not([data-surface="hero-dark"] .text-indigo-400) {
+  color: #4A223E !important;
+}
+
+html[data-theme="light"] .text-sky-300:not([data-surface="hero-dark"] .text-sky-300) {
+  color: #0369A1 !important;
+}
+
+html[data-theme="light"] .text-blue-200 {
+  color: #1E3A8A !important;
+}
+
+html[data-theme="light"] .text-amber-200,
+html[data-theme="light"] .text-amber-300,
+html[data-theme="light"] .text-amber-300\/90,
+html[data-theme="light"] .text-amber-400 {
+  color: #8C5A16 !important;
+}
+
+html[data-theme="light"] .text-red-100,
+html[data-theme="light"] .text-red-100\/90,
+html[data-theme="light"] .text-red-200,
+html[data-theme="light"] .text-red-300,
+html[data-theme="light"] .text-red-400 {
+  color: #991B1B !important;
+}
+
+html[data-theme="light"] .text-emerald-200,
+html[data-theme="light"] .text-emerald-300,
+html[data-theme="light"] .text-emerald-400 {
+  color: #047857 !important;
+}
+
+/* Semantic Status Fills in Light Mode */
+html[data-theme="light"] .bg-red-500\/10,
+html[data-theme="light"] .bg-red-500\/15 {
+  background-color: #FEE2E2 !important;
+}
+
+html[data-theme="light"] .bg-red-500\/20,
+html[data-theme="light"] .hover\:bg-red-500\/30:hover {
+  background-color: #FECACA !important;
+}
+
+html[data-theme="light"] .bg-emerald-500\/10,
+html[data-theme="light"] .bg-emerald-500\/15,
+html[data-theme="light"] .bg-emerald-500\/20 {
+  background-color: #D1FAE5 !important;
+}
+
+html[data-theme="light"] .bg-amber-500\/10,
+html[data-theme="light"] .bg-amber-500\/15 {
+  background-color: #FAF1E1 !important;
+}
+
+html[data-theme="light"] .bg-blue-500\/10 {
+  background-color: #EFF6FF !important;
+}
+
+html[data-theme="light"] .bg-sky-500\/15 {
+  background-color: #E0F2FE !important;
+}
+
+/* Keep solid primary CTA & Hero dark text strictly high-contrast white */
+html[data-theme="light"] .bg-blue-600,
+html[data-theme="light"] .bg-blue-600 *,
+html[data-theme="light"] .bg-cyan-600,
+html[data-theme="light"] .bg-cyan-600 *,
+html[data-theme="light"] .bg-emerald-600,
+html[data-theme="light"] .bg-emerald-600 *,
+html[data-theme="light"] .bg-red-600,
+html[data-theme="light"] .bg-red-600 *,
+html[data-theme="light"] .from-blue-600,
+html[data-theme="light"] .from-blue-600 *,
+html[data-theme="light"] .from-blue-500,
+html[data-theme="light"] .from-blue-500 * {
+  color: #FFFFFF !important;
+}
+
+/* Animations & Motion */
+@keyframes fadeSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.animate-enter {
+  animation: fadeSlideUp 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 150ms ease-out both;
+}
+
+.card-interactive {
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), border-color 180ms ease;
+}
+
+.card-interactive:hover {
+  transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-enter,
+  .animate-fade-in {
+    animation: none;
+  }
+  .card-interactive:hover {
+    transform: none;
+  }
+}
+
+/* Custom subtle scrollbars matching Melanzane theme */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #120A10;
+}
+::-webkit-scrollbar-thumb {
+  background: #3B2435;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #5E3B54;
+}
+
+html[data-theme="light"] ::-webkit-scrollbar-track {
+  background: #F6F3F5;
+}
+html[data-theme="light"] ::-webkit-scrollbar-thumb {
+  background: #C2B0BC;
+}
+html[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
+  background: #321C2D;
+}
+
+/* =====================================================================
+   Academic Color-Coding System (Dark & High-Contrast Light Modes)
+   Session Types: Lecture (Sapphire) · Lab (Emerald) · Tutorial (Amber) · Exam (Rose)
+   Weekdays: Mon (Sapphire) · Tue (Emerald) · Wed (Violet) · Thu (Amber) · Fri (Rose)
+   ===================================================================== */
+
+/* Session Type Variables */
+[data-session-type="Lecture"] {
+  --tone-bg: rgba(14, 165, 233, 0.13);
+  --tone-border: rgba(56, 189, 248, 0.36);
+  --tone-border-hover: rgba(125, 211, 252, 0.72);
+  --tone-accent: #7DD3FC;
+  --tone-time: #BAE6FD;
+  --tone-swatch: #38BDF8;
+}
+[data-session-type="Lab"] {
+  --tone-bg: rgba(16, 185, 129, 0.13);
+  --tone-border: rgba(52, 211, 153, 0.36);
+  --tone-border-hover: rgba(110, 231, 183, 0.72);
+  --tone-accent: #6EE7B7;
+  --tone-time: #A7F3D0;
+  --tone-swatch: #34D399;
+}
+[data-session-type="Tutorial"] {
+  --tone-bg: rgba(245, 158, 11, 0.14);
+  --tone-border: rgba(251, 191, 36, 0.38);
+  --tone-border-hover: rgba(252, 211, 77, 0.74);
+  --tone-accent: #FCD34D;
+  --tone-time: #FDE68A;
+  --tone-swatch: #FBBF24;
+}
+[data-session-type="Exam"] {
+  --tone-bg: rgba(244, 63, 94, 0.14);
+  --tone-border: rgba(251, 113, 133, 0.38);
+  --tone-border-hover: rgba(253, 164, 175, 0.74);
+  --tone-accent: #FDA4AF;
+  --tone-time: #FECDD3;
+  --tone-swatch: #FB7185;
+}
+
+/* Light Mode Session Type Variables (WCAG AA+) */
+html[data-theme="light"] [data-session-type="Lecture"] {
+  --tone-bg: #EFF8FF;
+  --tone-border: #93C5FD;
+  --tone-border-hover: #0284C7;
+  --tone-accent: #0369A1;
+  --tone-time: #075985;
+  --tone-swatch: #0284C7;
+}
+html[data-theme="light"] [data-session-type="Lab"] {
+  --tone-bg: #ECFDF5;
+  --tone-border: #6EE7B7;
+  --tone-border-hover: #059669;
+  --tone-accent: #047857;
+  --tone-time: #065F46;
+  --tone-swatch: #059669;
+}
+html[data-theme="light"] [data-session-type="Tutorial"] {
+  --tone-bg: #FFFBEB;
+  --tone-border: #FCD34D;
+  --tone-border-hover: #D97706;
+  --tone-accent: #B45309;
+  --tone-time: #92400E;
+  --tone-swatch: #D97706;
+}
+html[data-theme="light"] [data-session-type="Exam"] {
+  --tone-bg: #FFF1F2;
+  --tone-border: #FDA4AF;
+  --tone-border-hover: #E11D48;
+  --tone-accent: #BE123C;
+  --tone-time: #9F1239;
+  --tone-swatch: #E11D48;
+}
+
+/* Day-of-Week Variables */
+[data-day-tone="Monday"] {
+  --day-accent: #7DD3FC;
+  --day-tint: rgba(14, 165, 233, 0.08);
+  --day-border: rgba(56, 189, 248, 0.28);
+  --day-bar-from: #0284C7;
+  --day-bar-to: #38BDF8;
+}
+[data-day-tone="Tuesday"] {
+  --day-accent: #6EE7B7;
+  --day-tint: rgba(16, 185, 129, 0.08);
+  --day-border: rgba(52, 211, 153, 0.28);
+  --day-bar-from: #059669;
+  --day-bar-to: #34D399;
+}
+[data-day-tone="Wednesday"] {
+  --day-accent: #C4B5FD;
+  --day-tint: rgba(139, 92, 246, 0.09);
+  --day-border: rgba(167, 139, 250, 0.3);
+  --day-bar-from: #7C3AED;
+  --day-bar-to: #A78BFA;
+}
+[data-day-tone="Thursday"] {
+  --day-accent: #FCD34D;
+  --day-tint: rgba(245, 158, 11, 0.09);
+  --day-border: rgba(251, 191, 36, 0.3);
+  --day-bar-from: #D97706;
+  --day-bar-to: #FBBF24;
+}
+[data-day-tone="Friday"] {
+  --day-accent: #FDA4AF;
+  --day-tint: rgba(244, 63, 94, 0.09);
+  --day-border: rgba(251, 113, 133, 0.3);
+  --day-bar-from: #E11D48;
+  --day-bar-to: #FB7185;
+}
+
+html[data-theme="light"] [data-day-tone="Monday"] {
+  --day-accent: #0369A1;
+  --day-tint: #F0F9FF;
+  --day-border: #BAE6FD;
+}
+html[data-theme="light"] [data-day-tone="Tuesday"] {
+  --day-accent: #047857;
+  --day-tint: #ECFDF5;
+  --day-border: #A7F3D0;
+}
+html[data-theme="light"] [data-day-tone="Wednesday"] {
+  --day-accent: #6D28D9;
+  --day-tint: #F5F3FF;
+  --day-border: #DDD6FE;
+}
+html[data-theme="light"] [data-day-tone="Thursday"] {
+  --day-accent: #B45309;
+  --day-tint: #FFFBEB;
+  --day-border: #FDE68A;
+}
+html[data-theme="light"] [data-day-tone="Friday"] {
+  --day-accent: #BE123C;
+  --day-tint: #FFF1F2;
+  --day-border: #FECDD3;
+}
+
+/* Course Card Palette Tones (0..4) */
+[data-course-tone="0"] {
+  --tone-bg: rgba(14, 165, 233, 0.1);
+  --tone-border: rgba(56, 189, 248, 0.32);
+  --tone-accent: #7DD3FC;
+}
+[data-course-tone="1"] {
+  --tone-bg: rgba(16, 185, 129, 0.1);
+  --tone-border: rgba(52, 211, 153, 0.32);
+  --tone-accent: #6EE7B7;
+}
+[data-course-tone="2"] {
+  --tone-bg: rgba(139, 92, 246, 0.11);
+  --tone-border: rgba(167, 139, 250, 0.32);
+  --tone-accent: #C4B5FD;
+}
+[data-course-tone="3"] {
+  --tone-bg: rgba(245, 158, 11, 0.11);
+  --tone-border: rgba(251, 191, 36, 0.34);
+  --tone-accent: #FCD34D;
+}
+[data-course-tone="4"] {
+  --tone-bg: rgba(244, 63, 94, 0.11);
+  --tone-border: rgba(251, 113, 133, 0.34);
+  --tone-accent: #FDA4AF;
+}
+
+html[data-theme="light"] [data-course-tone="0"] {
+  --tone-bg: #F0F9FF;
+  --tone-border: #BAE6FD;
+  --tone-accent: #0369A1;
+}
+html[data-theme="light"] [data-course-tone="1"] {
+  --tone-bg: #ECFDF5;
+  --tone-border: #A7F3D0;
+  --tone-accent: #047857;
+}
+html[data-theme="light"] [data-course-tone="2"] {
+  --tone-bg: #F5F3FF;
+  --tone-border: #DDD6FE;
+  --tone-accent: #6D28D9;
+}
+html[data-theme="light"] [data-course-tone="3"] {
+  --tone-bg: #FFFBEB;
+  --tone-border: #FDE68A;
+  --tone-accent: #B45309;
+}
+html[data-theme="light"] [data-course-tone="4"] {
+  --tone-bg: #FFF1F2;
+  --tone-border: #FECDD3;
+  --tone-accent: #BE123C;
+}
+
+/* Applied Academic Color Classes */
+.tt-session-card {
+  background-color: var(--tone-bg);
+  border: 1px solid var(--tone-border);
+}
+.tt-session-card:hover {
+  border-color: var(--tone-border-hover);
+}
+.tt-accent-text {
+  color: var(--tone-accent);
+}
+.tt-time-text {
+  color: var(--tone-time);
+}
+.tt-legend-swatch {
+  background-color: var(--tone-swatch);
+}
+.tt-day-col {
+  background: linear-gradient(180deg, var(--day-tint) 0%, var(--surface-card) 88px);
+  border: 1px solid var(--day-border);
+}
+.tt-day-heading {
+  color: var(--day-accent);
+}
+.tt-day-divider {
+  border-bottom: 1px solid var(--day-border);
+}
+.tt-day-tab-active {
+  background-color: var(--day-tint);
+  border: 1px solid var(--day-accent);
+  color: var(--day-accent);
+}
+.tt-course-card {
+  background-color: var(--tone-bg);
+  border: 1px solid var(--tone-border);
+}
+.tt-exam-row:hover {
+  background-color: var(--tone-bg);
+}
+.activity-day-bar {
+  background-image: linear-gradient(to top, var(--day-bar-from), var(--day-bar-to));
+}
+.activity-day-label-active {
+  color: var(--day-accent);
+}
+.activity-day-selected {
+  background-color: var(--day-tint);
+  outline: 1px solid var(--day-border);
+}
+
+/* Interactive 3D Flashcard Flip */
+.flip-stage {
+  perspective: 1200px;
+}
+.flip-card {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.flip-card.is-flipped {
+  transform: rotateY(180deg);
+}
+.flip-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.flip-back {
+  transform: rotateY(180deg);
+}
+
+@media print {
+  aside,
+  header,
+  .print\:hidden,
+  [data-testid="app-toast"] {
+    display: none !important;
+  }
+  .lg\:pl-64 {
+    padding-left: 0 !important;
+  }
+  body {
+    background: #FFFFFF !important;
+    color: #111827 !important;
+  }
+  main {
+    max-width: 100% !important;
+    padding: 0 !important;
+  }
+  .tt-day-col,
+  .tt-session-card,
+  .tt-course-card {
+    background: #FFFFFF !important;
+    border-color: #9CA3AF !important;
+    color: #111827 !important;
+    break-inside: avoid;
+  }
+  .tt-accent-text,
+  .tt-time-text,
+  .tt-day-heading,
+  .text-white,
+  .text-slate-300,
+  .text-slate-400 {
+    color: #111827 !important;
+  }
+}
+
+
