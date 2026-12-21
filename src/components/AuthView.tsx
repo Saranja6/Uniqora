@@ -159,10 +159,18 @@ export function AuthView({
     setLoading(true);
     try {
       setMemorySessionToken(null);
-      await signInWithGoogle();
-      const data = await apiFetch<{ user: UserSession }>('/api/auth/firebase-sync', {
-        method: 'POST',
-      });
+      const credential = await signInWithGoogle();
+      const idToken = await credential.user.getIdToken(true);
+      const data = await apiFetch<{ user: UserSession; token?: string }>(
+        '/api/auth/firebase-sync',
+        {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${idToken}` },
+        },
+      );
+      if (data.token) {
+        setMemorySessionToken(data.token);
+      }
       onAuthenticated(data.user);
     } catch (err: unknown) {
       const msg =

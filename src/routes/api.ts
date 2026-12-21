@@ -395,14 +395,22 @@ apiRouter.post('/auth/login', async (req, res) => {
 
 apiRouter.post('/auth/firebase-sync', requireAuth, async (req: AuthRequest, res) => {
   try {
-    const profile = await getExtendedProfile(req.currentUser!);
+    const user = req.currentUser!;
+    const token = signSessionToken({
+      userId: user.id,
+      uid: user.uid,
+      role: user.role,
+    });
+    setSessionCookie(res, token);
+
+    const profile = await getExtendedProfile(user);
     await logUsage(
-      req.currentUser!.id,
+      user.id,
       'auth',
       'firebase_google_login',
-      req.currentUser!.preferredLanguage,
+      user.preferredLanguage,
     );
-    res.json({ user: profile });
+    res.json({ user: profile, token });
   } catch (error) {
     console.error('POST /api/auth/firebase-sync error:', error);
     res.status(500).json({ error: 'Failed to synchronize Google account.' });

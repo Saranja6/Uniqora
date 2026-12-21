@@ -26,7 +26,7 @@ function loadFirebaseProjectId(): string | undefined {
     }
   }
 
-  return undefined;
+  return 'auspicious-xyston-rc43l';
 }
 
 function createAdminApp() {

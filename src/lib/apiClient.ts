@@ -11,17 +11,19 @@ async function buildAuthHeaders(extra?: HeadersInit): Promise<Headers> {
   const headers = new Headers(extra);
   headers.set('X-Requested-With', 'CampusMate');
 
-  if (memorySessionToken) {
-    headers.set('Authorization', `Bearer ${memorySessionToken}`);
-  } else {
-    try {
-      await auth.authStateReady();
-      if (auth.currentUser) {
-        const idToken = await auth.currentUser.getIdToken();
-        headers.set('Authorization', `Bearer ${idToken}`);
+  if (!headers.has('Authorization')) {
+    if (memorySessionToken) {
+      headers.set('Authorization', `Bearer ${memorySessionToken}`);
+    } else {
+      try {
+        await auth.authStateReady();
+        if (auth.currentUser) {
+          const idToken = await auth.currentUser.getIdToken();
+          headers.set('Authorization', `Bearer ${idToken}`);
+        }
+      } catch {
+        // Cookie session fallback handled automatically by browser
       }
-    } catch {
-      // Cookie session fallback handled automatically by browser
     }
   }
   return headers;

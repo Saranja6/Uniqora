@@ -221,18 +221,29 @@ export async function resolveUserFromRequest(
     }
 
     // 2. Otherwise verify Firebase ID token cryptographically
+    let decoded: {
+      uid: string;
+      email?: string;
+      name?: string;
+      picture?: string;
+    };
     try {
       const { adminAuth } = await import('../lib/firebase-admin.ts');
-      const decoded = await adminAuth.verifyIdToken(token);
-      return await upsertFirebaseUser(
-        decoded.uid,
-        decoded.email ?? `${decoded.uid}@campusmate.edu`,
-        decoded.name,
-        decoded.picture,
+      decoded = await adminAuth.verifyIdToken(token);
+    } catch (err) {
+      console.error(
+        'Firebase ID token verification failed:',
+        err instanceof Error ? err.message : err,
       );
-    } catch {
       return null;
     }
+
+    return await upsertFirebaseUser(
+      decoded.uid,
+      decoded.email ?? `${decoded.uid}@campusmate.edu`,
+      decoded.name,
+      decoded.picture,
+    );
   }
 
   // 3. Fallback to HttpOnly signed cookie session
