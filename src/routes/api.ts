@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import express, { type Response } from 'express';
 import { and, desc, eq, ne, or } from 'drizzle-orm';
 import { extractText } from 'unpdf';
-import { db } from '../db/index.ts';
+import { classifyDatabaseError, db } from '../db/index.ts';
 import {
   announcements,
   assignments,
@@ -130,6 +130,11 @@ apiRouter.get('/auth/me', async (req, res) => {
     res.json({ user: profile });
   } catch (error) {
     console.error('GET /api/auth/me error:', error);
+    const dbErr = classifyDatabaseError(error);
+    if (dbErr) {
+      res.status(503).json({ error: dbErr.message, code: dbErr.code });
+      return;
+    }
     res.status(500).json({ error: 'Unable to load session.' });
   }
 });
@@ -308,6 +313,11 @@ apiRouter.post('/auth/register', async (req, res) => {
       return;
     }
     console.error('POST /api/auth/register error:', error);
+    const dbErr = classifyDatabaseError(error);
+    if (dbErr) {
+      res.status(503).json({ error: dbErr.message, code: dbErr.code });
+      return;
+    }
     res.status(500).json({ error: 'Registration failed. Please try again.' });
   }
 });
@@ -389,6 +399,11 @@ apiRouter.post('/auth/login', async (req, res) => {
     res.json({ user: profile, token });
   } catch (error) {
     console.error('POST /api/auth/login error:', error);
+    const dbErr = classifyDatabaseError(error);
+    if (dbErr) {
+      res.status(503).json({ error: dbErr.message, code: dbErr.code });
+      return;
+    }
     res.status(500).json({ error: 'Sign in failed. Please try again.' });
   }
 });
