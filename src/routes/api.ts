@@ -603,52 +603,42 @@ apiRouter.patch('/profile', requireAuth, async (req: AuthRequest, res) => {
 apiRouter.get('/dashboard', requireAuth, async (req: AuthRequest, res) => {
   try {
     const user = req.currentUser!;
-    const [
-      profile,
-      allTimetables,
-      allAssignments,
-      allAnnouncements,
-      userNotifications,
-      allCourses,
-      allDocs,
-      allBookings,
-      allSlots,
-      allLocations,
-    ] = await Promise.all([
-      getExtendedProfile(user),
-      db.select().from(timetables),
-      db
-        .select()
-        .from(assignments)
-        .where(
-          or(eq(assignments.userId, user.id), eq(assignments.isGlobal, true)),
-        )
-        .orderBy(assignments.dueDate),
-      db
-        .select()
-        .from(announcements)
-        .orderBy(desc(announcements.isPinned), desc(announcements.createdAt)),
-      db
-        .select()
-        .from(notifications)
-        .where(eq(notifications.userId, user.id))
-        .orderBy(desc(notifications.createdAt))
-        .limit(20),
-      db.select().from(courses),
-      db
-        .select({
-          id: uploadedDocuments.id,
-          fileName: uploadedDocuments.fileName,
-          createdAt: uploadedDocuments.createdAt,
-        })
-        .from(uploadedDocuments)
-        .where(eq(uploadedDocuments.userId, user.id))
-        .orderBy(desc(uploadedDocuments.createdAt))
-        .limit(5),
-      db.select().from(consultationBookings).orderBy(desc(consultationBookings.createdAt)),
-      db.select().from(consultationSlots),
-      db.select().from(campusLocations),
-    ]);
+    const profile = await getExtendedProfile(user);
+    const allTimetables = await db.select().from(timetables);
+    const allAssignments = await db
+      .select()
+      .from(assignments)
+      .where(
+        or(eq(assignments.userId, user.id), eq(assignments.isGlobal, true)),
+      )
+      .orderBy(assignments.dueDate);
+    const allAnnouncements = await db
+      .select()
+      .from(announcements)
+      .orderBy(desc(announcements.isPinned), desc(announcements.createdAt));
+    const userNotifications = await db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.userId, user.id))
+      .orderBy(desc(notifications.createdAt))
+      .limit(20);
+    const allCourses = await db.select().from(courses);
+    const allDocs = await db
+      .select({
+        id: uploadedDocuments.id,
+        fileName: uploadedDocuments.fileName,
+        createdAt: uploadedDocuments.createdAt,
+      })
+      .from(uploadedDocuments)
+      .where(eq(uploadedDocuments.userId, user.id))
+      .orderBy(desc(uploadedDocuments.createdAt))
+      .limit(5);
+    const allBookings = await db
+      .select()
+      .from(consultationBookings)
+      .orderBy(desc(consultationBookings.createdAt));
+    const allSlots = await db.select().from(consultationSlots);
+    const allLocations = await db.select().from(campusLocations);
 
     const slotById = new Map(allSlots.map((s) => [s.id, s]));
     const visibleBookings = allBookings.filter((b) =>
@@ -689,6 +679,11 @@ apiRouter.get('/dashboard', requireAuth, async (req: AuthRequest, res) => {
     });
   } catch (error) {
     console.error('GET /api/dashboard error:', error);
+    const dbErr = classifyDatabaseError(error);
+    if (dbErr) {
+      res.status(503).json({ error: dbErr.message, code: dbErr.code });
+      return;
+    }
     res.status(500).json({ error: 'Unable to load dashboard data.' });
   }
 });
@@ -910,13 +905,16 @@ apiRouter.delete('/assignments/:id', requireAuth, async (req: AuthRequest, res) 
 
 apiRouter.get('/timetable', requireAuth, async (_req, res) => {
   try {
-    const [entries, courseRows] = await Promise.all([
-      db.select().from(timetables),
-      db.select().from(courses),
-    ]);
+    const entries = await db.select().from(timetables);
+    const courseRows = await db.select().from(courses);
     res.json({ timetables: entries, courses: courseRows });
   } catch (error) {
     console.error('GET /api/timetable error:', error);
+    const dbErr = classifyDatabaseError(error);
+    if (dbErr) {
+      res.status(503).json({ error: dbErr.message, code: dbErr.code });
+      return;
+    }
     res.status(500).json({ error: 'Failed to fetch timetable.' });
   }
 });
@@ -1620,15 +1618,15 @@ apiRouter.delete(
 apiRouter.get('/consultations', requireAuth, async (req: AuthRequest, res) => {
   try {
     const user = req.currentUser!;
-    const [allLecturers, allSlots, allBookings, lecUsers] = await Promise.all([
-      db.select().from(lecturers),
-      db.select().from(consultationSlots).orderBy(consultationSlots.slotDate),
-      db
-        .select()
-        .from(consultationBookings)
-        .orderBy(desc(consultationBookings.createdAt)),
-      db.select({ id: users.id, fullName: users.fullName, email: users.email }).from(users),
-    ]);
+    const allLecturers = await db.select().from(lecturers);
+    const allSlots = await db.select().from(consultationSlots).orderBy(consultationSlots.slotDate);
+    const allBookings = await db
+      .select()
+      .from(consultationBookings)
+      .orderBy(desc(consultationBookings.createdAt));
+    const lecUsers = await db
+      .select({ id: users.id, fullName: users.fullName, email: users.email })
+      .from(users);
 
     const userById = Object.fromEntries(lecUsers.map((u) => [u.id, u]));
     const enrichedLecturers = allLecturers.map((l) => ({
@@ -1657,6 +1655,11 @@ apiRouter.get('/consultations', requireAuth, async (req: AuthRequest, res) => {
     });
   } catch (error) {
     console.error('GET /api/consultations error:', error);
+    const dbErr = classifyDatabaseError(error);
+    if (dbErr) {
+      res.status(503).json({ error: dbErr.message, code: dbErr.code });
+      return;
+    }
     res.status(500).json({ error: 'Failed to load consultation schedules.' });
   }
 });
@@ -1987,10 +1990,8 @@ apiRouter.get('/halls/availability', requireAuth, async (req, res) => {
   try {
     const day = typeof req.query.day === 'string' ? req.query.day : undefined;
     const time = typeof req.query.time === 'string' ? req.query.time : undefined;
-    const [locationsRows, timetableRows] = await Promise.all([
-      db.select().from(campusLocations),
-      db.select().from(timetables),
-    ]);
+    const locationsRows = await db.select().from(campusLocations);
+    const timetableRows = await db.select().from(timetables);
     const halls = computeHallAvailability(
       locationsRows,
       timetableRows,
@@ -2001,6 +2002,11 @@ apiRouter.get('/halls/availability', requireAuth, async (req, res) => {
     res.json({ halls });
   } catch (error) {
     console.error('GET /api/halls/availability error:', error);
+    const dbErr = classifyDatabaseError(error);
+    if (dbErr) {
+      res.status(503).json({ error: dbErr.message, code: dbErr.code });
+      return;
+    }
     res.status(500).json({ error: 'Failed to calculate lecture hall availability.' });
   }
 });
@@ -2231,21 +2237,23 @@ async function getCampusKnowledgeSnapshot(): Promise<KbSnapshot> {
     return kbContextCache;
   }
 
-  const [kbItems, recentAnnouncements, courseRows, locationRows, timetableRows, lecRows, allUsers] =
-    await Promise.all([
-      db.select().from(campusInfo).where(eq(campusInfo.isKnowledgeBase, true)),
-      db
-        .select()
-        .from(announcements)
-        .where(eq(announcements.targetAudience, 'everyone'))
-        .orderBy(desc(announcements.createdAt))
-        .limit(10),
-      db.select().from(courses),
-      db.select().from(campusLocations),
-      db.select().from(timetables).limit(24),
-      db.select().from(lecturers),
-      db.select({ id: users.id, fullName: users.fullName, email: users.email }).from(users),
-    ]);
+  const kbItems = await db
+    .select()
+    .from(campusInfo)
+    .where(eq(campusInfo.isKnowledgeBase, true));
+  const recentAnnouncements = await db
+    .select()
+    .from(announcements)
+    .where(eq(announcements.targetAudience, 'everyone'))
+    .orderBy(desc(announcements.createdAt))
+    .limit(10);
+  const courseRows = await db.select().from(courses);
+  const locationRows = await db.select().from(campusLocations);
+  const timetableRows = await db.select().from(timetables).limit(24);
+  const lecRows = await db.select().from(lecturers);
+  const allUsers = await db
+    .select({ id: users.id, fullName: users.fullName, email: users.email })
+    .from(users);
 
   const userById = new Map(allUsers.map((u) => [u.id, u]));
   const enrichedLecturers = lecRows.map((l) => ({
@@ -2335,10 +2343,10 @@ apiRouter.post('/ai/chat/stream', requireAuth, async (req: AuthRequest, res) => 
     const langCode = detectInputLanguage(cleanMsg, fallbackLang as 'en' | 'ta' | 'si');
     const langLabel = getLanguageDisplayName(langCode);
 
-    const [kbSnapshot, foundConv] = await Promise.all([
-      getCampusKnowledgeSnapshot(),
-      conversationId
-        ? db
+    const kbSnapshot = await getCampusKnowledgeSnapshot();
+    const foundConv = conversationId
+      ? (
+          await db
             .select()
             .from(chatbotConversations)
             .where(
@@ -2348,9 +2356,8 @@ apiRouter.post('/ai/chat/stream', requireAuth, async (req: AuthRequest, res) => 
               ),
             )
             .limit(1)
-            .then((rows) => rows[0])
-        : Promise.resolve(undefined),
-    ]);
+        )[0]
+      : undefined;
     const kbContext = kbSnapshot.text;
     const matchedSources = retrieveRelevantKnowledgeSources(cleanMsg, kbSnapshot, 4);
     const sourcesLabel =
@@ -2372,25 +2379,22 @@ apiRouter.post('/ai/chat/stream', requireAuth, async (req: AuthRequest, res) => 
       conv = created;
     }
 
-    // Persist user message + fetch prior history (only if needed) concurrently
-    const [savedUserMsg, initialPriorMessages] = await Promise.all([
-      db
-        .insert(chatbotMessages)
-        .values({
-          conversationId: conv.id,
-          role: 'user',
-          content: cleanMsg,
-        })
-        .returning()
-        .then((rows) => rows[0]),
-      conv.lastInteractionId
-        ? Promise.resolve(null)
-        : db
-            .select()
-            .from(chatbotMessages)
-            .where(eq(chatbotMessages.conversationId, conv.id))
-            .orderBy(chatbotMessages.createdAt),
-    ]);
+    // Persist user message + fetch prior history (only if needed) sequentially for pooler safety
+    const [savedUserMsg] = await db
+      .insert(chatbotMessages)
+      .values({
+        conversationId: conv.id,
+        role: 'user',
+        content: cleanMsg,
+      })
+      .returning();
+    const initialPriorMessages = conv.lastInteractionId
+      ? null
+      : await db
+          .select()
+          .from(chatbotMessages)
+          .where(eq(chatbotMessages.conversationId, conv.id))
+          .orderBy(chatbotMessages.createdAt);
 
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
     res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -3127,44 +3131,42 @@ apiRouter.get(
   requireRole('admin'),
   async (_req, res) => {
     try {
-      const [
-        allUsers,
-        allStudents,
-        allLecturers,
-        allAssignments,
-        allConsultations,
-        allDocs,
-        allChats,
-        allLogs,
-        allLocations,
-        allKb,
-        allTimetableRows,
-      ] = await Promise.all([
-        db
-          .select({
-            id: users.id,
-            email: users.email,
-            fullName: users.fullName,
-            role: users.role,
-            approvalStatus: users.approvalStatus,
-            rejectionReason: users.rejectionReason,
-            approvedAt: users.approvedAt,
-            preferredLanguage: users.preferredLanguage,
-            createdAt: users.createdAt,
-          })
-          .from(users)
-          .orderBy(desc(users.createdAt)),
-        db.select().from(students),
-        db.select().from(lecturers),
-        db.select().from(assignments),
-        db.select().from(consultationBookings),
-        db.select({ id: uploadedDocuments.id }).from(uploadedDocuments),
-        db.select({ id: chatbotMessages.id }).from(chatbotMessages),
-        db.select().from(usageLogs).orderBy(desc(usageLogs.createdAt)).limit(200),
-        db.select({ id: campusLocations.id }).from(campusLocations),
-        db.select({ id: campusInfo.id }).from(campusInfo),
-        db.select({ id: timetables.id }).from(timetables),
-      ]);
+      const allUsers = await db
+        .select({
+          id: users.id,
+          email: users.email,
+          fullName: users.fullName,
+          role: users.role,
+          approvalStatus: users.approvalStatus,
+          rejectionReason: users.rejectionReason,
+          approvedAt: users.approvedAt,
+          preferredLanguage: users.preferredLanguage,
+          createdAt: users.createdAt,
+        })
+        .from(users)
+        .orderBy(desc(users.createdAt));
+      const allStudents = await db.select().from(students);
+      const allLecturers = await db.select().from(lecturers);
+      const allAssignments = await db.select().from(assignments);
+      const allConsultations = await db.select().from(consultationBookings);
+      const allDocs = await db
+        .select({ id: uploadedDocuments.id })
+        .from(uploadedDocuments);
+      const allChats = await db
+        .select({ id: chatbotMessages.id })
+        .from(chatbotMessages);
+      const allLogs = await db
+        .select()
+        .from(usageLogs)
+        .orderBy(desc(usageLogs.createdAt))
+        .limit(200);
+      const allLocations = await db
+        .select({ id: campusLocations.id })
+        .from(campusLocations);
+      const allKb = await db.select({ id: campusInfo.id }).from(campusInfo);
+      const allTimetableRows = await db
+        .select({ id: timetables.id })
+        .from(timetables);
 
       const studentByUserId = Object.fromEntries(allStudents.map((s) => [s.userId, s]));
       const lecturerByUserId = Object.fromEntries(allLecturers.map((l) => [l.userId, l]));
@@ -3219,6 +3221,11 @@ apiRouter.get(
       });
     } catch (error) {
       console.error('GET /api/admin/overview error:', error);
+      const dbErr = classifyDatabaseError(error);
+      if (dbErr) {
+        res.status(503).json({ error: dbErr.message, code: dbErr.code });
+        return;
+      }
       res.status(500).json({ error: 'Failed to load administrative overview.' });
     }
   },

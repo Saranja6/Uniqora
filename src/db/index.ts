@@ -164,6 +164,7 @@ export const createPool = () => {
   if (!global._postgresPool) {
     const rawUrl = readRawDatabaseUrl();
     const databaseUrl = normalizeDatabaseUrl(rawUrl);
+    const isServerless = Boolean(process.env['VERCEL']);
 
     global._postgresPool = databaseUrl
       ? new Pool({
@@ -172,9 +173,12 @@ export const createPool = () => {
             process.env['DATABASE_SSL'] === 'false'
               ? false
               : { rejectUnauthorized: false },
-          max: 5,
-          idleTimeoutMillis: 30000,
+          // Keep serverless pool at 1 connection per warm instance so concurrent
+          // Vercel invocations do not exhaust Supabase Session Pooler limits.
+          max: isServerless ? 1 : 5,
+          idleTimeoutMillis: isServerless ? 5000 : 30000,
           connectionTimeoutMillis: 15000,
+          allowExitOnIdle: isServerless,
         })
       : new Pool({
           host: process.env['SQL_HOST'],
