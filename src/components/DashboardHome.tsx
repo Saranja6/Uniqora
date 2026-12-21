@@ -462,20 +462,34 @@ export function DashboardHome({
                     className="py-3.5 first:pt-0 last:pb-0 flex items-start justify-between gap-4"
                   >
                     <div className="flex items-start gap-3 min-w-0">
-                      <button
-                        type="button"
-                        onClick={() => onToggleAssignment(item)}
-                        aria-label={`Toggle completion for ${item.title}`}
-                        className={`mt-0.5 h-5 w-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
-                          item.status === 'completed'
-                            ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400'
-                            : 'border-slate-700 hover:border-blue-500'
-                        }`}
-                      >
-                        {item.status === 'completed' && (
-                          <CheckCircle2 className="h-3.5 w-3.5" />
-                        )}
-                      </button>
+                      {isStudent ? (
+                        <button
+                          type="button"
+                          onClick={() => onToggleAssignment(item)}
+                          aria-label={`Submit or toggle ${item.title}`}
+                          className={`mt-0.5 h-5 w-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
+                            item.status === 'completed'
+                              ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400'
+                              : 'border-slate-700 hover:border-blue-500'
+                          }`}
+                        >
+                          {item.status === 'completed' && (
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      ) : (
+                        <div
+                          className={`mt-0.5 h-5 w-5 rounded-md border flex items-center justify-center shrink-0 ${
+                            item.status === 'completed'
+                              ? 'bg-emerald-500/20 border-emerald-500 text-emerald-400'
+                              : 'border-slate-700 text-slate-500'
+                          }`}
+                        >
+                          {item.status === 'completed' && (
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                          )}
+                        </div>
+                      )}
                       <div className="min-w-0 space-y-0.5">
                         <p
                           className={`text-sm font-medium truncate ${

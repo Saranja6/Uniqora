@@ -707,6 +707,7 @@ export default function App() {
             {activeTab === 'assignments' && user.role !== 'admin' && (
               <AssignmentsView
                 language={language}
+                userRole={user.role}
                 assignments={dashboardData?.assignments ?? []}
                 onRefresh={refreshDashboard}
                 onAskAi={handleAskAi}

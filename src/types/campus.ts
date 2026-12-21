@@ -38,6 +38,20 @@ export interface UserSession {
   lecturerProfile: LecturerProfile | null;
 }
 
+export interface AssignmentFileMeta {
+  id: number;
+  assignmentId: number;
+  uploadedByUserId: number;
+  uploaderName: string;
+  uploaderRole: UserRole;
+  kind: 'prompt' | 'submission';
+  fileName: string;
+  mimeType: string;
+  fileSize: number;
+  note: string | null;
+  createdAt: string;
+}
+
 export interface AssignmentItem {
   id: number;
   userId: number;
@@ -51,6 +65,8 @@ export interface AssignmentItem {
   reminderEnabled: boolean;
   isGlobal: boolean;
   createdAt: string;
+  promptFiles?: AssignmentFileMeta[];
+  submissions?: AssignmentFileMeta[];
 }
 
 export interface TimetableEntry {

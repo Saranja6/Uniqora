@@ -7,6 +7,8 @@ import {
   Clock,
   Database,
   Download,
+  Eye,
+  EyeOff,
   Megaphone,
   Pencil,
   Pin,
@@ -127,6 +129,7 @@ export function AdminConsoleView({
   const [newName, setNewName] = useState('');
   const [newEmail, setNewEmail] = useState('');
   const [newPassword, setNewPassword] = useState('Campus@2026');
+  const [showNewPassword, setShowNewPassword] = useState(false);
   const [newRole, setNewRole] = useState<'student' | 'lecturer'>('student');
   const [newDept, setNewDept] = useState('Computer Science');
   const [newIdCode, setNewIdCode] = useState('');
@@ -880,14 +883,41 @@ export function AdminConsoleView({
                   className="w-full rounded-xl bg-[#060B18] border border-slate-800 px-3.5 py-2 text-xs text-white"
                 />
                 {editingUserId === null && (
-                  <input
-                    type="password"
-                    required
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder={t.admin.passwordPlaceholder}
-                    className="w-full rounded-xl bg-[#060B18] border border-slate-800 px-3.5 py-2 text-xs text-white"
-                  />
+                  <div className="relative">
+                    <input
+                      type={showNewPassword ? 'text' : 'password'}
+                      required
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder={t.admin.passwordPlaceholder}
+                      className="w-full rounded-xl bg-[#060B18] border border-slate-800 pl-3.5 pr-10 py-2 text-xs text-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPassword((prev) => !prev)}
+                      aria-label={
+                        showNewPassword
+                          ? language === 'ta'
+                            ? 'கடவுச்சொல்லை மறை'
+                            : language === 'si'
+                              ? 'මුරපදය සඟවන්න'
+                              : 'Hide password'
+                          : language === 'ta'
+                            ? 'கடவுச்சொல்லைக் காட்டு'
+                            : language === 'si'
+                              ? 'මුරපදය පෙන්වන්න'
+                              : 'Show password'
+                      }
+                      aria-pressed={showNewPassword}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-colors"
+                    >
+                      {showNewPassword ? (
+                        <EyeOff className="h-3.5 w-3.5" />
+                      ) : (
+                        <Eye className="h-3.5 w-3.5" />
+                      )}
+                    </button>
+                  </div>
                 )}
                 <div className="flex items-center gap-2">
                   {editingUserId !== null && (

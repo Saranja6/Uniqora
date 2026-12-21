@@ -115,3 +115,31 @@ export async function apiStreamSse<TEvent extends { type?: string; error?: strin
     }
   }
 }
+
+export async function apiDownloadFile(
+  url: string,
+  fallbackFileName: string,
+): Promise<void> {
+  const headers = await buildAuthHeaders();
+  const res = await fetch(url, {
+    method: 'GET',
+    headers,
+    credentials: 'include',
+  });
+  if (!res.ok) {
+    const payload = await res.json().catch(() => ({}));
+    const message =
+      (payload as { error?: string }).error ||
+      `Download failed with status ${res.status}`;
+    throw new Error(message);
+  }
+  const blob = await res.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = fallbackFileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+}

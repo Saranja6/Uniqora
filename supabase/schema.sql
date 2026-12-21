@@ -70,6 +70,21 @@ CREATE TABLE IF NOT EXISTS assignments (
   created_at timestamp NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS assignment_files (
+  id serial PRIMARY KEY,
+  assignment_id integer NOT NULL REFERENCES assignments(id) ON DELETE CASCADE,
+  uploaded_by_user_id integer NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  uploader_name text NOT NULL,
+  uploader_role text NOT NULL,
+  kind text NOT NULL DEFAULT 'submission',
+  file_name text NOT NULL,
+  mime_type text NOT NULL,
+  file_size integer NOT NULL,
+  content_base64 text NOT NULL,
+  note text,
+  created_at timestamp NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS timetables (
   id serial PRIMARY KEY,
   course_id integer REFERENCES courses(id) ON DELETE SET NULL,

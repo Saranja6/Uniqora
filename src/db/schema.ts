@@ -87,6 +87,25 @@ export const assignments = pgTable('assignments', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
 });
 
+export const assignmentFiles = pgTable('assignment_files', {
+  id: serial('id').primaryKey(),
+  assignmentId: integer('assignment_id')
+    .references(() => assignments.id, { onDelete: 'cascade' })
+    .notNull(),
+  uploadedByUserId: integer('uploaded_by_user_id')
+    .references(() => users.id, { onDelete: 'cascade' })
+    .notNull(),
+  uploaderName: text('uploader_name').notNull(),
+  uploaderRole: text('uploader_role').notNull(), // 'lecturer' | 'admin' | 'student'
+  kind: text('kind').notNull().default('submission'), // 'prompt' | 'submission'
+  fileName: text('file_name').notNull(),
+  mimeType: text('mime_type').notNull(),
+  fileSize: integer('file_size').notNull(),
+  contentBase64: text('content_base64').notNull(),
+  note: text('note'),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+});
+
 export const timetables = pgTable('timetables', {
   id: serial('id').primaryKey(),
   courseId: integer('course_id').references(() => courses.id, {

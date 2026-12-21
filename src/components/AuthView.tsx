@@ -3,6 +3,8 @@ import {
   ArrowRight,
   BookOpen,
   Compass,
+  Eye,
+  EyeOff,
   GraduationCap,
   KeyRound,
   Lock,
@@ -71,10 +73,25 @@ export function AuthView({
   const [resetCode, setResetCode] = useState('');
   const [previewCodeHint, setPreviewCodeHint] = useState<string | null>(null);
   const [newPassword, setNewPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  const showPasswordLabel =
+    language === 'ta'
+      ? 'கடவுச்சொல்லைக் காட்டு'
+      : language === 'si'
+        ? 'මුරපදය පෙන්වන්න'
+        : 'Show password';
+  const hidePasswordLabel =
+    language === 'ta'
+      ? 'கடவுச்சொல்லை மறை'
+      : language === 'si'
+        ? 'මුරපදය සඟවන්න'
+        : 'Hide password';
 
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
@@ -533,7 +550,13 @@ export function AuthView({
                         required
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        placeholder="student@vau.ac.lk"
+                        placeholder={
+                          loginRole === 'admin'
+                            ? 'admin@vau.ac.lk'
+                            : loginRole === 'lecturer'
+                              ? 'lecturer@vau.ac.lk'
+                              : 'student@vau.ac.lk'
+                        }
                         className="w-full rounded-xl bg-[#060B18] border border-slate-800 pl-10 pr-4 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
                       />
                     </div>
@@ -563,13 +586,27 @@ export function AuthView({
                       <Lock className="h-4 w-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                       <input
                         id="login-password"
-                        type="password"
+                        type={showPassword ? 'text' : 'password'}
                         required
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="w-full rounded-xl bg-[#060B18] border border-slate-800 pl-10 pr-4 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
+                        className="w-full rounded-xl bg-[#060B18] border border-slate-800 pl-10 pr-11 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
                       />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        aria-label={showPassword ? hidePasswordLabel : showPasswordLabel}
+                        title={showPassword ? hidePasswordLabel : showPasswordLabel}
+                        aria-pressed={showPassword}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-400 hover:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-colors"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="h-4 w-4" />
+                        ) : (
+                          <Eye className="h-4 w-4" />
+                        )}
+                      </button>
                     </div>
                   </div>
 
@@ -828,16 +865,32 @@ export function AuthView({
                   >
                     {t.auth.passwordLabel}
                   </label>
-                  <input
-                    id="reg-password"
-                    type="password"
-                    required
-                    minLength={6}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder={t.auth.minCharsHint}
-                    className="w-full rounded-xl bg-[#060B18] border border-slate-800 px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
-                  />
+                  <div className="relative">
+                    <input
+                      id="reg-password"
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      minLength={6}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={t.auth.minCharsHint}
+                      className="w-full rounded-xl bg-[#060B18] border border-slate-800 pl-3.5 pr-11 py-2.5 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-blue-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? hidePasswordLabel : showPasswordLabel}
+                      title={showPassword ? hidePasswordLabel : showPasswordLabel}
+                      aria-pressed={showPassword}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-400 hover:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-colors"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="h-4 w-4" />
+                      ) : (
+                        <Eye className="h-4 w-4" />
+                      )}
+                    </button>
+                  </div>
                 </div>
 
                 <button
@@ -872,7 +925,13 @@ export function AuthView({
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="student@vau.ac.lk"
+                    placeholder={
+                      loginRole === 'admin'
+                        ? 'admin@vau.ac.lk'
+                        : loginRole === 'lecturer'
+                          ? 'lecturer@vau.ac.lk'
+                          : 'student@vau.ac.lk'
+                    }
                     className="w-full rounded-xl bg-[#060B18] border border-slate-800 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500"
                   />
                 </div>
@@ -903,16 +962,32 @@ export function AuthView({
                       >
                         {t.auth.newPasswordLabel}
                       </label>
-                      <input
-                        id="forgot-newpass"
-                        type="password"
-                        required
-                        minLength={6}
-                        value={newPassword}
-                        onChange={(e) => setNewPassword(e.target.value)}
-                        placeholder={t.auth.minCharsHint}
-                        className="w-full rounded-xl bg-[#060B18] border border-slate-800 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500"
-                      />
+                      <div className="relative">
+                        <input
+                          id="forgot-newpass"
+                          type={showNewPassword ? 'text' : 'password'}
+                          required
+                          minLength={6}
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          placeholder={t.auth.minCharsHint}
+                          className="w-full rounded-xl bg-[#060B18] border border-slate-800 pl-3.5 pr-11 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowNewPassword((prev) => !prev)}
+                          aria-label={showNewPassword ? hidePasswordLabel : showPasswordLabel}
+                          title={showNewPassword ? hidePasswordLabel : showPasswordLabel}
+                          aria-pressed={showNewPassword}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg text-slate-400 hover:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-colors"
+                        >
+                          {showNewPassword ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
+                        </button>
+                      </div>
                     </div>
                   </>
                 )}

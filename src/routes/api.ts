@@ -1,10 +1,11 @@
 import crypto from 'node:crypto';
 import express, { type Response } from 'express';
-import { and, desc, eq, ne, or } from 'drizzle-orm';
+import { and, desc, eq, inArray, ne, or } from 'drizzle-orm';
 import { extractText } from 'unpdf';
 import { classifyDatabaseError, db } from '../db/index.ts';
 import {
   announcements,
+  assignmentFiles,
   assignments,
   campusInfo,
   campusLocations,
@@ -61,6 +62,138 @@ function isPgUniqueError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
   const e = error as { code?: string; cause?: { code?: string } };
   return e.code === '23505' || e.cause?.code === '23505';
+}
+
+function isPgMissingTableError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const e = error as { code?: string; cause?: { code?: string } };
+  return e.code === '42P01' || e.cause?.code === '42P01';
+}
+
+const MAX_ASSIGNMENT_FILE_BYTES = 3 * 1024 * 1024; // 3 MB binary (~4 MB base64, safe under Vercel's 4.5 MB limit)
+
+const ALLOWED_EXTENSION_MIME: Record<string, string> = {
+  '.pdf': 'application/pdf',
+  '.doc': 'application/msword',
+  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  '.xls': 'application/vnd.ms-excel',
+  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  '.ppt': 'application/vnd.ms-powerpoint',
+  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  '.odt': 'application/vnd.oasis.opendocument.text',
+  '.ods': 'application/vnd.oasis.opendocument.spreadsheet',
+  '.odp': 'application/vnd.oasis.opendocument.presentation',
+  '.rtf': 'application/rtf',
+  '.txt': 'text/plain',
+  '.csv': 'text/csv',
+  '.md': 'text/markdown',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.gif': 'image/gif',
+  '.zip': 'application/zip',
+};
+
+function sanitizeUploadFileName(raw: string): string {
+  const base = raw
+    .split(/[/\\]/)
+    .pop() ?? 'attachment';
+  const cleaned = base
+    .replace(/[\x00-\x1f\x7f"<>:|?*]/g, '_')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 140);
+  return cleaned || 'attachment';
+}
+
+function getFileExtension(fileName: string): string {
+  const dot = fileName.lastIndexOf('.');
+  return dot >= 0 ? fileName.slice(dot).toLowerCase() : '';
+}
+
+function decodeBase64Payload(raw: string): { base64: string; bytes: Buffer } | null {
+  const trimmed = raw.trim();
+  const commaIdx = trimmed.indexOf('base64,');
+  const pure = (commaIdx >= 0 ? trimmed.slice(commaIdx + 7) : trimmed).replace(/\s+/g, '');
+  if (!pure || !/^[A-Za-z0-9+/]+={0,2}$/.test(pure)) return null;
+  const bytes = Buffer.from(pure, 'base64');
+  if (bytes.length === 0) return null;
+  return { base64: pure, bytes };
+}
+
+async function enrichAssignmentsWithFiles<T extends { id: number }>(
+  items: T[],
+  user: AuthenticatedUser,
+) {
+  if (items.length === 0) {
+    return items.map((item) => ({ ...item, promptFiles: [], submissions: [] }));
+  }
+
+  let fileRows: Array<{
+    id: number;
+    assignmentId: number;
+    uploadedByUserId: number;
+    uploaderName: string;
+    uploaderRole: string;
+    kind: string;
+    fileName: string;
+    mimeType: string;
+    fileSize: number;
+    note: string | null;
+    createdAt: Date;
+  }> = [];
+
+  try {
+    const ids = items.map((i) => i.id);
+    fileRows = await db
+      .select({
+        id: assignmentFiles.id,
+        assignmentId: assignmentFiles.assignmentId,
+        uploadedByUserId: assignmentFiles.uploadedByUserId,
+        uploaderName: assignmentFiles.uploaderName,
+        uploaderRole: assignmentFiles.uploaderRole,
+        kind: assignmentFiles.kind,
+        fileName: assignmentFiles.fileName,
+        mimeType: assignmentFiles.mimeType,
+        fileSize: assignmentFiles.fileSize,
+        note: assignmentFiles.note,
+        createdAt: assignmentFiles.createdAt,
+      })
+      .from(assignmentFiles)
+      .where(inArray(assignmentFiles.assignmentId, ids))
+      .orderBy(desc(assignmentFiles.createdAt));
+  } catch (err) {
+    // Gracefully fall back if Supabase hasn't run the new assignment_files SQL yet
+    if (isPgMissingTableError(err)) {
+      return items.map((item) => ({ ...item, promptFiles: [], submissions: [] }));
+    }
+    throw err;
+  }
+
+  const promptByAssignment = new Map<number, typeof fileRows>();
+  const subsByAssignment = new Map<number, typeof fileRows>();
+
+  for (const row of fileRows) {
+    if (row.kind === 'prompt') {
+      const list = promptByAssignment.get(row.assignmentId) ?? [];
+      list.push(row);
+      promptByAssignment.set(row.assignmentId, list);
+    } else if (
+      user.role !== 'student' ||
+      row.uploadedByUserId === user.id
+    ) {
+      const list = subsByAssignment.get(row.assignmentId) ?? [];
+      list.push(row);
+      subsByAssignment.set(row.assignmentId, list);
+    }
+  }
+
+  return items.map((item) => ({
+    ...item,
+    promptFiles: promptByAssignment.get(item.id) ?? [],
+    submissions: subsByAssignment.get(item.id) ?? [],
+  }));
 }
 
 export const apiRouter = express.Router();
@@ -661,11 +794,12 @@ apiRouter.get('/dashboard', requireAuth, async (req: AuthRequest, res) => {
       });
 
     const halls = computeHallAvailability(allLocations, allTimetables);
+    const enrichedAssignments = await enrichAssignmentsWithFiles(allAssignments, user);
 
     res.json({
       user: profile,
       timetables: allTimetables,
-      assignments: allAssignments,
+      assignments: enrichedAssignments,
       announcements: allAnnouncements.filter((a) =>
         isAnnouncementVisibleToUser(a, user),
       ),
@@ -734,71 +868,98 @@ apiRouter.get('/assignments', requireAuth, async (req: AuthRequest, res) => {
               or(eq(assignments.userId, user.id), eq(assignments.isGlobal, true)),
             )
             .orderBy(assignments.dueDate);
-    res.json({ assignments: rows });
+    const enriched = await enrichAssignmentsWithFiles(rows, user);
+    res.json({ assignments: enriched });
   } catch (error) {
     console.error('GET /api/assignments error:', error);
     res.status(500).json({ error: 'Failed to load assignments.' });
   }
 });
 
-apiRouter.post('/assignments', requireAuth, async (req: AuthRequest, res) => {
-  try {
-    const user = req.currentUser!;
-    const {
-      title = '',
-      courseCode = '',
-      description = '',
-      dueDate = '',
-      estimatedHours = 4,
-      reminderEnabled = true,
-      isGlobal = false,
-    } = req.body ?? {};
+apiRouter.post(
+  '/assignments',
+  requireAuth,
+  requireRole('lecturer', 'admin'),
+  async (req: AuthRequest, res) => {
+    try {
+      const user = req.currentUser!;
+      const {
+        title = '',
+        courseCode = '',
+        description = '',
+        dueDate = '',
+        estimatedHours = 4,
+        reminderEnabled = true,
+        isGlobal = true,
+      } = req.body ?? {};
 
-    const err = validateAssignmentInput({ title, courseCode, dueDate });
-    if (err) {
-      res.status(400).json({ error: err });
-      return;
+      const err = validateAssignmentInput({ title, courseCode, dueDate });
+      if (err) {
+        res.status(400).json({ error: err });
+        return;
+      }
+
+      const parsedDate = new Date(dueDate);
+      const published = Boolean(isGlobal);
+      const [created] = await db
+        .insert(assignments)
+        .values({
+          userId: user.id,
+          courseCode: String(courseCode).trim().toUpperCase(),
+          title: String(title).trim(),
+          description: String(description).trim() || 'Course assignment deliverable.',
+          dueDate: parsedDate,
+          status: 'pending',
+          estimatedHours: Math.max(1, Number(estimatedHours) || 4),
+          reminderEnabled: Boolean(reminderEnabled),
+          isGlobal: published,
+        })
+        .returning();
+
+      const hoursAway = calculateHoursRemaining(parsedDate);
+      if (reminderEnabled && hoursAway <= 48) {
+        const urgencyNote =
+          hoursAway < 0
+            ? 'is overdue'
+            : hoursAway < 24
+              ? `is due in ${Math.max(1, Math.round(hoursAway))} hour(s) (Critical)`
+              : `is due in ${Math.ceil(hoursAway / 24)} day(s) (High Priority)`;
+        await db.insert(notifications).values({
+          userId: user.id,
+          title: hoursAway < 24 ? 'Critical Assignment Deadline' : 'Assignment Reminder Scheduled',
+          message: `${created.courseCode}: ${created.title} ${urgencyNote}.`,
+          type: 'assignment',
+        });
+      }
+
+      if (published) {
+        const studentUsers = await db
+          .select({ id: users.id, approvalStatus: users.approvalStatus })
+          .from(users)
+          .where(eq(users.role, 'student'));
+        const approvedStudents = studentUsers.filter(
+          (s) => normalizeApprovalStatus(s.approvalStatus) === 'approved',
+        );
+        if (approvedStudents.length > 0) {
+          await db.insert(notifications).values(
+            approvedStudents.map((s) => ({
+              userId: s.id,
+              title: `New Assignment: ${created.courseCode}`,
+              message: `${user.fullName} published "${created.title}".`,
+              type: 'assignment',
+            })),
+          );
+        }
+      }
+
+      await logUsage(user.id, 'assignments', 'create', user.preferredLanguage);
+      res.status(201).json({ assignment: created });
+    } catch (error) {
+      console.error('POST /api/assignments error:', error);
+      res.status(500).json({ error: 'Failed to create assignment.' });
     }
-
-    const parsedDate = new Date(dueDate);
-    const [created] = await db
-      .insert(assignments)
-      .values({
-        userId: user.id,
-        courseCode: String(courseCode).trim().toUpperCase(),
-        title: String(title).trim(),
-        description: String(description).trim() || 'Course assignment deliverable.',
-        dueDate: parsedDate,
-        status: 'pending',
-        estimatedHours: Math.max(1, Number(estimatedHours) || 4),
-        reminderEnabled: Boolean(reminderEnabled),
-        isGlobal: user.role === 'admin' || user.role === 'lecturer' ? Boolean(isGlobal) : false,
-      })
-      .returning();
-
-    const hoursAway = calculateHoursRemaining(parsedDate);
-    if (reminderEnabled && hoursAway <= 48) {
-      const urgencyNote =
-        hoursAway < 0
-          ? 'is overdue'
-          : hoursAway < 24
-            ? `is due in ${Math.max(1, Math.round(hoursAway))} hour(s) (Critical)`
-            : `is due in ${Math.ceil(hoursAway / 24)} day(s) (High Priority)`;
-      await db.insert(notifications).values({
-        userId: user.id,
-        title: hoursAway < 24 ? 'Critical Assignment Deadline' : 'Assignment Reminder Scheduled',
-        message: `${created.courseCode}: ${created.title} ${urgencyNote}.`,
-        type: 'assignment',
-      });
-    }
-
-    await logUsage(user.id, 'assignments', 'create', user.preferredLanguage);
-    res.status(201).json({ assignment: created });
-  } catch (error) {
-    console.error('POST /api/assignments error:', error);
-    res.status(500).json({ error: 'Failed to create assignment.' });
-  }
-});
+  },
+);
 
 apiRouter.patch('/assignments/:id', requireAuth, async (req: AuthRequest, res) => {
   try {
@@ -819,16 +980,95 @@ apiRouter.patch('/assignments/:id', requireAuth, async (req: AuthRequest, res) =
     }
 
     const item = existing[0];
+    const user = req.currentUser!;
+    const {
+      status,
+      title,
+      description,
+      courseCode,
+      estimatedHours,
+      dueDate,
+      reminderEnabled,
+      isGlobal,
+      submissionNote,
+    } = req.body ?? {};
+
+    if (user.role === 'student') {
+      if (item.userId !== user.id && !item.isGlobal) {
+        res.status(403).json({ error: 'Not authorized to access this assignment.' });
+        return;
+      }
+      if (
+        title !== undefined ||
+        description !== undefined ||
+        courseCode !== undefined ||
+        dueDate !== undefined ||
+        estimatedHours !== undefined ||
+        isGlobal !== undefined
+      ) {
+        res.status(403).json({
+          error: 'Students can only submit assignments or toggle reminders.',
+        });
+        return;
+      }
+
+      const [updated] = await db
+        .update(assignments)
+        .set({
+          ...(status === 'completed' || status === 'pending' ? { status } : {}),
+          ...(typeof reminderEnabled === 'boolean' ? { reminderEnabled } : {}),
+        })
+        .where(eq(assignments.id, id))
+        .returning();
+
+      if (status === 'completed') {
+        const cleanNote =
+          typeof submissionNote === 'string'
+            ? submissionNote.trim().slice(0, 500)
+            : '';
+        const noteSuffix = cleanNote ? ` Note: ${cleanNote}` : '';
+        if (item.userId !== user.id) {
+          await db.insert(notifications).values({
+            userId: item.userId,
+            title: `Assignment Submitted: ${updated.courseCode}`,
+            message: `${user.fullName} submitted "${updated.title}".${noteSuffix}`,
+            type: 'assignment',
+          });
+        } else {
+          const lecUsers = await db
+            .select({ id: users.id, approvalStatus: users.approvalStatus })
+            .from(users)
+            .where(eq(users.role, 'lecturer'));
+          const approvedLecs = lecUsers.filter(
+            (l) => normalizeApprovalStatus(l.approvalStatus) === 'approved',
+          );
+          if (approvedLecs.length > 0) {
+            await db.insert(notifications).values(
+              approvedLecs.map((l) => ({
+                userId: l.id,
+                title: `Assignment Submitted: ${updated.courseCode}`,
+                message: `${user.fullName} submitted "${updated.title}".${noteSuffix}`,
+                type: 'assignment',
+              })),
+            );
+          }
+        }
+        await logUsage(user.id, 'assignments', 'submit', user.preferredLanguage);
+      }
+
+      res.json({ assignment: updated });
+      return;
+    }
+
     if (
-      item.userId !== req.currentUser!.id &&
+      item.userId !== user.id &&
       !item.isGlobal &&
-      req.currentUser!.role !== 'admin'
+      user.role !== 'admin'
     ) {
       res.status(403).json({ error: 'Not authorized to modify this assignment.' });
       return;
     }
 
-    const { status, title, description, dueDate, reminderEnabled } = req.body ?? {};
     const nextDueDate =
       dueDate && !Number.isNaN(new Date(dueDate).getTime())
         ? new Date(dueDate)
@@ -838,9 +1078,16 @@ apiRouter.patch('/assignments/:id', requireAuth, async (req: AuthRequest, res) =
       .set({
         ...(status === 'completed' || status === 'pending' ? { status } : {}),
         ...(typeof title === 'string' && title.trim() ? { title: title.trim() } : {}),
+        ...(typeof courseCode === 'string' && courseCode.trim()
+          ? { courseCode: courseCode.trim().toUpperCase() }
+          : {}),
         ...(typeof description === 'string' ? { description: description.trim() } : {}),
+        ...(estimatedHours !== undefined
+          ? { estimatedHours: Math.max(1, Number(estimatedHours) || 4) }
+          : {}),
         ...(nextDueDate ? { dueDate: nextDueDate } : {}),
         ...(typeof reminderEnabled === 'boolean' ? { reminderEnabled } : {}),
+        ...(typeof isGlobal === 'boolean' ? { isGlobal } : {}),
       })
       .where(eq(assignments.id, id))
       .returning();
@@ -855,7 +1102,7 @@ apiRouter.patch('/assignments/:id', requireAuth, async (req: AuthRequest, res) =
               ? `is now due in ${Math.max(1, Math.round(hoursAway))} hour(s) (Critical)`
               : `is now due in ${Math.ceil(hoursAway / 24)} day(s) (High Priority)`;
         await db.insert(notifications).values({
-          userId: req.currentUser!.id,
+          userId: user.id,
           title: 'Assignment Priority Updated',
           message: `${updated.courseCode}: ${updated.title} ${urgencyNote}.`,
           type: 'assignment',
@@ -870,36 +1117,298 @@ apiRouter.patch('/assignments/:id', requireAuth, async (req: AuthRequest, res) =
   }
 });
 
-apiRouter.delete('/assignments/:id', requireAuth, async (req: AuthRequest, res) => {
+apiRouter.delete(
+  '/assignments/:id',
+  requireAuth,
+  requireRole('lecturer', 'admin'),
+  async (req: AuthRequest, res) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id)) {
+        res.status(400).json({ error: 'Invalid assignment ID.' });
+        return;
+      }
+      const existing = await db
+        .select()
+        .from(assignments)
+        .where(eq(assignments.id, id))
+        .limit(1);
+      if (existing.length === 0) {
+        res.status(404).json({ error: 'Assignment not found.' });
+        return;
+      }
+      if (
+        existing[0].userId !== req.currentUser!.id &&
+        req.currentUser!.role !== 'admin'
+      ) {
+        res.status(403).json({ error: 'Only the owner or an administrator can delete this assignment.' });
+        return;
+      }
+      await db.delete(assignments).where(eq(assignments.id, id));
+      res.json({ ok: true });
+    } catch (error) {
+      console.error('DELETE /api/assignments/:id error:', error);
+      res.status(500).json({ error: 'Failed to delete assignment.' });
+    }
+  },
+);
+
+apiRouter.post('/assignments/:id/files', requireAuth, async (req: AuthRequest, res) => {
   try {
     const id = Number(req.params.id);
     if (!Number.isInteger(id)) {
       res.status(400).json({ error: 'Invalid assignment ID.' });
       return;
     }
-    const existing = await db
+
+    const user = req.currentUser!;
+    const [item] = await db
       .select()
       .from(assignments)
       .where(eq(assignments.id, id))
       .limit(1);
-    if (existing.length === 0) {
+    if (!item) {
       res.status(404).json({ error: 'Assignment not found.' });
       return;
     }
-    if (
-      existing[0].userId !== req.currentUser!.id &&
-      req.currentUser!.role !== 'admin'
-    ) {
-      res.status(403).json({ error: 'Only the owner or an administrator can delete this assignment.' });
+
+    if (user.role === 'student' && item.userId !== user.id && !item.isGlobal) {
+      res.status(403).json({ error: 'Not authorized to submit to this assignment.' });
       return;
     }
-    await db.delete(assignments).where(eq(assignments.id, id));
-    res.json({ ok: true });
+
+    const { fileName = '', contentBase64 = '', note = '', kind } = req.body ?? {};
+    const safeName = sanitizeUploadFileName(String(fileName || ''));
+    const ext = getFileExtension(safeName);
+    const safeMime = ALLOWED_EXTENSION_MIME[ext];
+    if (!safeMime) {
+      res.status(400).json({
+        error:
+          'Unsupported file format. Upload PDF, Word (.doc/.docx), Excel, PowerPoint, images (.png/.jpg/.webp/.gif), TXT, CSV, MD, RTF, ODT, or ZIP.',
+      });
+      return;
+    }
+
+    const decoded = decodeBase64Payload(String(contentBase64 || ''));
+    if (!decoded) {
+      res.status(400).json({ error: 'Invalid or empty file content.' });
+      return;
+    }
+    if (decoded.bytes.length > MAX_ASSIGNMENT_FILE_BYTES) {
+      res.status(413).json({
+        error: 'File is too large. Maximum allowed size is 3 MB per file.',
+      });
+      return;
+    }
+
+    const resolvedKind: 'prompt' | 'submission' =
+      user.role === 'student'
+        ? 'submission'
+        : kind === 'submission'
+          ? 'submission'
+          : 'prompt';
+    const cleanNote =
+      typeof note === 'string' && note.trim() ? note.trim().slice(0, 500) : null;
+
+    const [saved] = await db
+      .insert(assignmentFiles)
+      .values({
+        assignmentId: item.id,
+        uploadedByUserId: user.id,
+        uploaderName: user.fullName,
+        uploaderRole: user.role,
+        kind: resolvedKind,
+        fileName: safeName,
+        mimeType: safeMime,
+        fileSize: decoded.bytes.length,
+        contentBase64: decoded.base64,
+        note: cleanNote,
+      })
+      .returning({
+        id: assignmentFiles.id,
+        assignmentId: assignmentFiles.assignmentId,
+        uploadedByUserId: assignmentFiles.uploadedByUserId,
+        uploaderName: assignmentFiles.uploaderName,
+        uploaderRole: assignmentFiles.uploaderRole,
+        kind: assignmentFiles.kind,
+        fileName: assignmentFiles.fileName,
+        mimeType: assignmentFiles.mimeType,
+        fileSize: assignmentFiles.fileSize,
+        note: assignmentFiles.note,
+        createdAt: assignmentFiles.createdAt,
+      });
+
+    if (resolvedKind === 'submission' && user.role === 'student') {
+      await db
+        .update(assignments)
+        .set({ status: 'completed' })
+        .where(eq(assignments.id, item.id));
+
+      const noteSuffix = cleanNote ? ` Note: ${cleanNote}` : '';
+      if (item.userId !== user.id) {
+        await db.insert(notifications).values({
+          userId: item.userId,
+          title: `Submission Uploaded: ${item.courseCode}`,
+          message: `${user.fullName} uploaded "${safeName}" for "${item.title}".${noteSuffix}`,
+          type: 'assignment',
+        });
+      } else {
+        const lecUsers = await db
+          .select({ id: users.id, approvalStatus: users.approvalStatus })
+          .from(users)
+          .where(eq(users.role, 'lecturer'));
+        const approvedLecs = lecUsers.filter(
+          (l) => normalizeApprovalStatus(l.approvalStatus) === 'approved',
+        );
+        if (approvedLecs.length > 0) {
+          await db.insert(notifications).values(
+            approvedLecs.map((l) => ({
+              userId: l.id,
+              title: `Submission Uploaded: ${item.courseCode}`,
+              message: `${user.fullName} uploaded "${safeName}" for "${item.title}".${noteSuffix}`,
+              type: 'assignment',
+            })),
+          );
+        }
+      }
+      await logUsage(user.id, 'assignments', 'submit_file', user.preferredLanguage);
+    } else {
+      await logUsage(user.id, 'assignments', 'attach_prompt', user.preferredLanguage);
+    }
+
+    res.status(201).json({ file: saved });
   } catch (error) {
-    console.error('DELETE /api/assignments/:id error:', error);
-    res.status(500).json({ error: 'Failed to delete assignment.' });
+    console.error('POST /api/assignments/:id/files error:', error);
+    const dbErr = classifyDatabaseError(error);
+    if (dbErr) {
+      res.status(503).json({ error: dbErr.message, code: dbErr.code });
+      return;
+    }
+    res.status(500).json({ error: 'Failed to upload assignment file.' });
   }
 });
+
+apiRouter.get(
+  '/assignments/:id/files/:fileId/download',
+  requireAuth,
+  async (req: AuthRequest, res) => {
+    try {
+      const assignmentId = Number(req.params.id);
+      const fileId = Number(req.params.fileId);
+      if (!Number.isInteger(assignmentId) || !Number.isInteger(fileId)) {
+        res.status(400).json({ error: 'Invalid file reference.' });
+        return;
+      }
+
+      const user = req.currentUser!;
+      const [item] = await db
+        .select()
+        .from(assignments)
+        .where(eq(assignments.id, assignmentId))
+        .limit(1);
+      if (!item) {
+        res.status(404).json({ error: 'Assignment not found.' });
+        return;
+      }
+
+      const [fileRow] = await db
+        .select()
+        .from(assignmentFiles)
+        .where(
+          and(
+            eq(assignmentFiles.id, fileId),
+            eq(assignmentFiles.assignmentId, assignmentId),
+          ),
+        )
+        .limit(1);
+      if (!fileRow) {
+        res.status(404).json({ error: 'File not found.' });
+        return;
+      }
+
+      if (user.role === 'student') {
+        const canSeePrompt =
+          fileRow.kind === 'prompt' && (item.isGlobal || item.userId === user.id);
+        const isOwnSubmission =
+          fileRow.kind === 'submission' && fileRow.uploadedByUserId === user.id;
+        if (!canSeePrompt && !isOwnSubmission) {
+          res.status(403).json({ error: 'Not authorized to download this file.' });
+          return;
+        }
+      }
+
+      const safeName = sanitizeUploadFileName(fileRow.fileName).replace(/["\\]/g, '_');
+      const safeMime =
+        ALLOWED_EXTENSION_MIME[getFileExtension(safeName)] ||
+        'application/octet-stream';
+      const buffer = Buffer.from(fileRow.contentBase64, 'base64');
+
+      res.setHeader('Content-Type', safeMime);
+      res.setHeader('Content-Disposition', `attachment; filename="${safeName}"`);
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Content-Length', String(buffer.length));
+      res.send(buffer);
+    } catch (error) {
+      console.error('GET /api/assignments/:id/files/:fileId/download error:', error);
+      const dbErr = classifyDatabaseError(error);
+      if (dbErr) {
+        res.status(503).json({ error: dbErr.message, code: dbErr.code });
+        return;
+      }
+      res.status(500).json({ error: 'Failed to download file.' });
+    }
+  },
+);
+
+apiRouter.delete(
+  '/assignments/:id/files/:fileId',
+  requireAuth,
+  async (req: AuthRequest, res) => {
+    try {
+      const assignmentId = Number(req.params.id);
+      const fileId = Number(req.params.fileId);
+      if (!Number.isInteger(assignmentId) || !Number.isInteger(fileId)) {
+        res.status(400).json({ error: 'Invalid file reference.' });
+        return;
+      }
+
+      const user = req.currentUser!;
+      const [fileRow] = await db
+        .select({
+          id: assignmentFiles.id,
+          uploadedByUserId: assignmentFiles.uploadedByUserId,
+          kind: assignmentFiles.kind,
+        })
+        .from(assignmentFiles)
+        .where(
+          and(
+            eq(assignmentFiles.id, fileId),
+            eq(assignmentFiles.assignmentId, assignmentId),
+          ),
+        )
+        .limit(1);
+      if (!fileRow) {
+        res.status(404).json({ error: 'File not found.' });
+        return;
+      }
+
+      const canDelete =
+        user.role === 'admin' ||
+        fileRow.uploadedByUserId === user.id ||
+        (user.role === 'lecturer' && fileRow.kind === 'prompt');
+      if (!canDelete) {
+        res.status(403).json({ error: 'Not authorized to remove this file.' });
+        return;
+      }
+
+      await db.delete(assignmentFiles).where(eq(assignmentFiles.id, fileId));
+      res.json({ ok: true });
+    } catch (error) {
+      console.error('DELETE /api/assignments/:id/files/:fileId error:', error);
+      res.status(500).json({ error: 'Failed to remove file.' });
+    }
+  },
+);
 
 // ---------- TIMETABLE & COURSES ----------
 
