@@ -32,6 +32,7 @@ import { DashboardHome, type NavTab } from './components/DashboardHome';
 import { DocumentIntelView } from './components/DocumentIntelView';
 import { ExpoTourModal } from './components/ExpoTourModal';
 import { LecturerConsoleView } from './components/LecturerConsoleView';
+import { PendingApprovalView } from './components/PendingApprovalView';
 import { ProfileView } from './components/ProfileView';
 import { StudyQuizModal } from './components/StudyQuizModal';
 import { TimetableView } from './components/TimetableView';
@@ -176,7 +177,9 @@ export default function App() {
           if (!localStorage.getItem(LANG_STORAGE_KEY)) {
             setLanguage(me.user.preferredLanguage);
           }
-          await refreshDashboard();
+          if (me.user.role === 'admin' || me.user.approvalStatus !== 'pending') {
+            await refreshDashboard();
+          }
         }
       } catch {
         // Stay on auth view
@@ -217,6 +220,11 @@ export default function App() {
     if (!localStorage.getItem(LANG_STORAGE_KEY)) {
       setLanguage(loggedInUser.preferredLanguage || language);
     }
+    if (loggedInUser.role !== 'admin' && loggedInUser.approvalStatus === 'pending') {
+      setDashboardData(null);
+      setLoadError(null);
+      return;
+    }
     setActiveTab(
       loggedInUser.role === 'admin'
         ? 'admin-console'
@@ -225,6 +233,48 @@ export default function App() {
           : 'dashboard',
     );
     await refreshDashboard();
+  };
+
+  const handleRecheckApproval = async (): Promise<
+    'approved' | 'pending' | 'rejected' | 'signed-out'
+  > => {
+    try {
+      const me = await apiFetch<{
+        user: UserSession | null;
+        approvalStatus?: 'pending' | 'approved' | 'rejected';
+      }>('/api/auth/me');
+      if (!me.user) {
+        if (me.approvalStatus === 'rejected') {
+          await handleSignOut();
+          return 'rejected';
+        }
+        await handleSignOut();
+        return 'signed-out';
+      }
+      if (me.user.role === 'admin' || me.user.approvalStatus === 'approved') {
+        setUser(me.user);
+        setActiveTab(
+          me.user.role === 'admin'
+            ? 'admin-console'
+            : me.user.role === 'lecturer'
+              ? 'lecturer-console'
+              : 'dashboard',
+        );
+        await refreshDashboard();
+        showToast(
+          language === 'ta'
+            ? 'உங்கள் கணக்கு அங்கீகரிக்கப்பட்டது!'
+            : language === 'si'
+              ? 'ඔබේ ගිණුම අනුමත කර ඇත!'
+              : 'Account approved! Welcome to UNIQORA.',
+        );
+        return 'approved';
+      }
+      setUser(me.user);
+      return 'pending';
+    } catch {
+      return 'pending';
+    }
   };
 
   const handleSignOut = async () => {
@@ -287,6 +337,20 @@ export default function App() {
         onLanguageChange={handleLanguageChange}
         onToggleTheme={handleToggleTheme}
         onAuthenticated={handleAuthenticated}
+      />
+    );
+  }
+
+  if (user.role !== 'admin' && user.approvalStatus === 'pending') {
+    return (
+      <PendingApprovalView
+        user={user}
+        language={language}
+        theme={theme}
+        onLanguageChange={handleLanguageChange}
+        onToggleTheme={handleToggleTheme}
+        onCheckStatus={handleRecheckApproval}
+        onSignOut={handleSignOut}
       />
     );
   }

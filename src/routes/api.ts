@@ -34,6 +34,7 @@ import {
   getApprovalError,
   normalizeApprovalStatus,
   requireAuth,
+  requireAuthAllowPending,
   requireRole,
   resolveUserFromRequest,
   type AuthRequest,
@@ -250,11 +251,12 @@ apiRouter.get('/auth/me', async (req, res) => {
       res.json({ user: null });
       return;
     }
-    const approvalError = getApprovalError(user);
-    if (approvalError) {
+    const approvalStatus = normalizeApprovalStatus(user.approvalStatus);
+    if (user.role !== 'admin' && approvalStatus === 'rejected') {
+      const approvalError = getApprovalError(user);
       res.json({
         user: null,
-        approvalStatus: user.approvalStatus,
+        approvalStatus: 'rejected',
         approvalError,
       });
       return;
@@ -431,7 +433,7 @@ apiRouter.post('/auth/register', async (req, res) => {
       pendingApproval: true,
       approvalStatus: 'pending',
       message:
-        'Your account request has been submitted and is pending administrator approval. You will be able to sign in once accepted.',
+        'Account created! Please sign in now — admin approval will be shown after your first login.',
       user: {
         id: created.id,
         email: created.email,
@@ -495,11 +497,14 @@ apiRouter.post('/auth/login', async (req, res) => {
       return;
     }
 
-    const approvalError = getApprovalError(userRow);
-    if (approvalError) {
+    const approvalStatus = normalizeApprovalStatus(userRow.approvalStatus);
+    if (userRow.role !== 'admin' && approvalStatus === 'rejected') {
+      const approvalError = getApprovalError(userRow);
       res.status(403).json({
-        error: approvalError,
-        approvalStatus: normalizeApprovalStatus(userRow.approvalStatus),
+        error:
+          approvalError ??
+          'Your account registration was rejected by an administrator.',
+        approvalStatus: 'rejected',
       });
       return;
     }
@@ -541,7 +546,7 @@ apiRouter.post('/auth/login', async (req, res) => {
   }
 });
 
-apiRouter.post('/auth/firebase-sync', requireAuth, async (req: AuthRequest, res) => {
+apiRouter.post('/auth/firebase-sync', requireAuthAllowPending, async (req: AuthRequest, res) => {
   try {
     const user = req.currentUser!;
     const token = signSessionToken({

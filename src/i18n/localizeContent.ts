@@ -367,7 +367,7 @@ export const EXTRA_UI = {
     pendingApprovalsLabel: 'Pending Approvals',
     allStatusesLabel: 'All',
     registerPendingBanner:
-      'Your account request has been submitted and is waiting for administrator approval. You will be able to sign in once an admin accepts your account.',
+      'Account created! Please sign in now — admin approval will be shown after your first login.',
     approvalPendingNotice:
       'Your account is pending administrator approval. Please wait for an admin to accept your request.',
     approvalRejectedNotice:
@@ -482,7 +482,7 @@ export const EXTRA_UI = {
     pendingApprovalsLabel: 'நிலுவையிலுள்ள ஒப்புதல்கள்',
     allStatusesLabel: 'அனைத்தும்',
     registerPendingBanner:
-      'உங்கள் கணக்குக் கோரிக்கை சமர்ப்பிக்கப்பட்டு நிர்வாகியின் ஒப்புதலுக்காகக் காத்திருக்கிறது. நிர்வாகி ஏற்றுக்கொண்டவுடன் உள்நுழையலாம்.',
+      'கணக்கு உருவாக்கப்பட்டது! இப்போது உள்நுழையவும் — உங்கள் முதல் உள்நுழைவுக்குப் பிறகு நிர்வாகி ஒப்புதல் காண்பிக்கப்படும்.',
     approvalPendingNotice:
       'உங்கள் கணக்கு நிர்வாகியின் ஒப்புதலுக்காகக் காத்திருக்கிறது. நிர்வாகி ஏற்றுக்கொள்ளும் வரை காத்திருக்கவும்.',
     approvalRejectedNotice:
@@ -597,7 +597,7 @@ export const EXTRA_UI = {
     pendingApprovalsLabel: 'අනුමැතිය බලාපොරොත්තු වේ',
     allStatusesLabel: 'සියල්ල',
     registerPendingBanner:
-      'ඔබගේ ගිණුම් ඉල්ලීම ඉදිරිපත් කර ඇති අතර පරිපාලක අනුමැතිය බලාපොරොත්තුවෙන් පවතී. පරිපාලකයා පිළිගත් පසු ඔබට පිවිසිය හැක.',
+      'ගිණුම සාදන ලදී! දැන් පිවිසෙන්න — ඔබේ පළමු පිවිසුමෙන් පසු පරිපාලක අනුමැතිය පෙන්වනු ඇත.',
     approvalPendingNotice:
       'ඔබගේ ගිණුම පරිපාලක අනුමැතිය බලාපොරොත්තුවෙන් පවතී. කරුණාකර පරිපාලකයා පිළිගන්නා තෙක් රැඳී සිටින්න.',
     approvalRejectedNotice:

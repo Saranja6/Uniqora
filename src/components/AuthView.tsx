@@ -553,7 +553,7 @@ export function AuthView({
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder={
                           loginRole === 'admin'
-                            ? 'admin@vau.ac.lk'
+                            ? 'admin@campusmate.edu'
                             : loginRole === 'lecturer'
                               ? 'lecturer@vau.ac.lk'
                               : 'student@vau.ac.lk'
@@ -932,7 +932,7 @@ export function AuthView({
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder={
                       loginRole === 'admin'
-                        ? 'admin@vau.ac.lk'
+                        ? 'admin@campusmate.edu'
                         : loginRole === 'lecturer'
                           ? 'lecturer@vau.ac.lk'
                           : 'student@vau.ac.lk'

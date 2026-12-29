@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { eq } from 'drizzle-orm';
 import { db } from '../db/index.ts';
-import { students, users } from '../db/schema.ts';
+import { notifications, students, users } from '../db/schema.ts';
 import { verifySessionToken } from '../lib/auth-security.ts';
 
 export type AccountApprovalStatus = 'pending' | 'approved' | 'rejected';
@@ -63,8 +63,6 @@ function parseCookies(cookieHeader: string | undefined): Record<string, string> 
   }
   return result;
 }
-
-const ADMIN_SEED_EMAIL = 'saranjajeyam@gmail.com';
 
 async function upsertFirebaseUser(
   uid: string,
@@ -131,8 +129,7 @@ async function upsertFirebaseUser(
     };
   }
 
-  const assignedRole =
-    normalizedEmail === ADMIN_SEED_EMAIL ? 'admin' : 'student';
+  const assignedRole: AuthenticatedUser['role'] = 'student';
   const displayName =
     name?.trim() || normalizedEmail.split('@')[0] || 'University Member';
 
@@ -143,7 +140,7 @@ async function upsertFirebaseUser(
       email: normalizedEmail,
       fullName: displayName,
       role: assignedRole,
-      approvalStatus: assignedRole === 'admin' ? 'approved' : 'pending',
+      approvalStatus: 'pending',
       preferredLanguage: 'en',
       avatarUrl: picture ?? null,
     })
@@ -168,6 +165,21 @@ async function upsertFirebaseUser(
         enrolledCredits: 18,
       })
       .onConflictDoNothing();
+
+    const adminRows = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(eq(users.role, 'admin'));
+    if (adminRows.length > 0) {
+      await db.insert(notifications).values(
+        adminRows.map((admin) => ({
+          userId: admin.id,
+          title: 'New Account Approval Request',
+          message: `${displayName} (student, ${normalizedEmail}) signed in with Google and is waiting for approval.`,
+          type: 'system',
+        })),
+      );
+    }
   }
 
   return {
@@ -297,6 +309,38 @@ export async function resolveUserFromRequest(
     bio: row.bio,
   };
 }
+
+export const requireAuthAllowPending = async (
+  req: AuthRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const user = await resolveUserFromRequest(req);
+    if (!user) {
+      res.status(401).json({ error: 'Authentication required. Please sign in.' });
+      return;
+    }
+    if (
+      user.role !== 'admin' &&
+      normalizeApprovalStatus(user.approvalStatus) === 'rejected'
+    ) {
+      const approvalError = getApprovalError(user);
+      res.status(403).json({
+        error:
+          approvalError ??
+          'Your account registration was rejected by an administrator.',
+        approvalStatus: 'rejected',
+      });
+      return;
+    }
+    req.currentUser = user;
+    next();
+  } catch (error) {
+    console.error('Auth verification error:', error);
+    res.status(401).json({ error: 'Unable to verify authentication session.' });
+  }
+};
 
 export const requireAuth = async (
   req: AuthRequest,
